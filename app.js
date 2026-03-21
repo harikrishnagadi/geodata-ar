@@ -504,7 +504,7 @@ function startAR() {
     scene.appendChild(camera);
 
     // Add billboard entities — only show outdoors (min 15m distance)
-    const MIN_DISPLAY_DISTANCE = 15; // meters — below this, user is probably indoors near the location
+    const MIN_DISPLAY_DISTANCE = 3; // meters — only hide if practically on top of it
     const MAX_DISPLAY_DISTANCE = 500; // meters — too far to be useful
     const billboards = getBillboards();
     document.getElementById("ar-billboard-count").textContent = `📢 ${billboards.length} Plaketten`;
