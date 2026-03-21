@@ -209,7 +209,7 @@ function startAR() {
         // Wrapper entity anchored to GPS coordinates
         const entity = document.createElement("a-entity");
         entity.setAttribute("gps-new-entity-place", `latitude: ${obj.lat}; longitude: ${obj.lon}`);
-        entity.setAttribute("position", "0 0.5 0"); // exactly 0.5m — street level Plakette
+        entity.setAttribute("position", "0 0.1 0"); // 0.1m — almost on the ground
         entity.classList.add("clickable");
         entity.dataset.objectId = obj.id;
 
