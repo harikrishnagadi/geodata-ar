@@ -1,17 +1,26 @@
 """GeoPlay München — FastAPI Backend (Prototyp)"""
 import json
 import math
+import uuid
+import shutil
 from pathlib import Path
 from datetime import datetime
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, UploadFile, File, Form, HTTPException
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-app = FastAPI(title="GeoPlay München API", version="0.1.0")
+app = FastAPI(title="GeoPlay München API", version="0.2.0")
 
 DATA_FILE = Path(__file__).parent / "data.json"
+BILLBOARDS_FILE = Path(__file__).parent / "billboards.json"
+UPLOADS_DIR = Path(__file__).parent / "uploads"
+UPLOADS_DIR.mkdir(exist_ok=True)
+
+ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml"}
+ALLOWED_VIDEO_TYPES = {"video/mp4", "video/webm", "video/quicktime", "video/x-m4v"}
+MAX_UPLOAD_SIZE = 50 * 1024 * 1024  # 50 MB
 
 # ──── Sample Data ────
 INITIAL_OBJECTS = [
@@ -59,6 +68,17 @@ def save_data(data):
     DATA_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False))
 
 
+# ──── Billboard Media State ────
+def load_billboards():
+    if BILLBOARDS_FILE.exists():
+        return json.loads(BILLBOARDS_FILE.read_text())
+    return {}
+
+
+def save_billboards(data):
+    BILLBOARDS_FILE.write_text(json.dumps(data, indent=2, ensure_ascii=False))
+
+
 def haversine(lat1, lon1, lat2, lon2):
     R = 6371000
     dLat = math.radians(lat2 - lat1)
@@ -95,17 +115,109 @@ def get_objects(
     radius: float = Query(5000, description="Radius in meters"),
 ):
     data = load_data()
-    nearby = [
-        obj for obj in data["objects"]
-        if haversine(lat, lon, obj["lat"], obj["lon"]) <= radius
-    ]
+    billboards = load_billboards()
+    nearby = []
+    for obj in data["objects"]:
+        if haversine(lat, lon, obj["lat"], obj["lon"]) <= radius:
+            # Merge billboard media state
+            bid = str(obj["id"])
+            if obj["type"] == "billboard" and bid in billboards:
+                obj = {**obj, "media": billboards[bid]}
+            nearby.append(obj)
     return nearby
+
+
+@app.get("/api/billboard/{billboard_id}")
+def get_billboard(billboard_id: int):
+    data = load_data()
+    billboards = load_billboards()
+    obj = next((o for o in data["objects"] if o["id"] == billboard_id), None)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Billboard nicht gefunden")
+    bid = str(billboard_id)
+    if bid in billboards:
+        obj = {**obj, "media": billboards[bid]}
+    return obj
+
+
+@app.post("/api/billboard/{billboard_id}/media")
+async def upload_billboard_media(
+    billboard_id: int,
+    file: UploadFile | None = File(None),
+    url: str | None = Form(None),
+    uploader: str = Form("Anonym"),
+):
+    # Validate billboard exists
+    data = load_data()
+    obj = next((o for o in data["objects"] if o["id"] == billboard_id and o["type"] == "billboard"), None)
+    if not obj:
+        raise HTTPException(status_code=404, detail="Billboard nicht gefunden")
+
+    billboards = load_billboards()
+    bid = str(billboard_id)
+    now = datetime.now().isoformat()
+
+    # URL submission (YouTube, Instagram, etc)
+    if url and not file:
+        billboards[bid] = {
+            "media_type": "link",
+            "url": url,
+            "file_path": None,
+            "uploader": uploader,
+            "timestamp": now,
+        }
+        save_billboards(billboards)
+        return {"status": "ok", "billboard_id": billboard_id, "media": billboards[bid]}
+
+    # File upload
+    if not file:
+        raise HTTPException(status_code=400, detail="Datei oder URL erforderlich")
+
+    content_type = file.content_type or ""
+
+    if content_type in ALLOWED_IMAGE_TYPES:
+        media_type = "image"
+    elif content_type in ALLOWED_VIDEO_TYPES:
+        media_type = "video"
+    else:
+        raise HTTPException(status_code=400, detail=f"Dateityp nicht unterstützt: {content_type}")
+
+    # Generate unique filename
+    ext = Path(file.filename or "upload").suffix or (".jpg" if media_type == "image" else ".mp4")
+    filename = f"{billboard_id}_{uuid.uuid4().hex[:8]}{ext}"
+    file_path = UPLOADS_DIR / filename
+
+    # Save file (with size check)
+    total = 0
+    with open(file_path, "wb") as f:
+        while chunk := await file.read(1024 * 64):
+            total += len(chunk)
+            if total > MAX_UPLOAD_SIZE:
+                file_path.unlink(missing_ok=True)
+                raise HTTPException(status_code=413, detail="Datei zu groß (max 50 MB)")
+            f.write(chunk)
+
+    # Delete old uploaded file if exists
+    old = billboards.get(bid)
+    if old and old.get("file_path"):
+        old_path = UPLOADS_DIR / Path(old["file_path"]).name
+        old_path.unlink(missing_ok=True)
+
+    billboards[bid] = {
+        "media_type": media_type,
+        "url": f"/uploads/{filename}",
+        "file_path": f"/uploads/{filename}",
+        "uploader": uploader,
+        "timestamp": now,
+    }
+    save_billboards(billboards)
+
+    return {"status": "ok", "billboard_id": billboard_id, "media": billboards[bid]}
 
 
 @app.post("/api/verify")
 def verify_object(req: VerifyRequest):
     data = load_data()
-    # Update object status
     for obj in data["objects"]:
         if obj["id"] == req.object_id:
             obj["status"] = "outdated" if req.exists == "no" else "verified"
@@ -115,7 +227,6 @@ def verify_object(req: VerifyRequest):
             if req.content:
                 obj["content"] = req.content
             break
-    # Log verification
     data.setdefault("verifications", []).append({
         "object_id": req.object_id,
         "exists": req.exists,
@@ -156,12 +267,13 @@ def leaderboard():
 
 
 # ──── Static Files & SPA ────
+# Mount uploads BEFORE the catch-all static mount
+app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 app.mount("/", StaticFiles(directory=Path(__file__).parent, html=True), name="static")
 
 
 if __name__ == "__main__":
     import uvicorn
-    # Initialize data file
     if not DATA_FILE.exists():
         save_data({"objects": INITIAL_OBJECTS, "verifications": []})
     print("🌳 GeoPlay München — Server startet auf http://localhost:8000")

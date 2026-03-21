@@ -50,6 +50,76 @@
                 <div id="modal-body"></div>
             </div>
         </div>
+
+        <!-- UPLOAD MODAL -->
+        <div id="upload-modal" class="modal hidden">
+            <div class="modal-content upload-modal-content">
+                <button class="modal-close" onclick="closeUploadModal()">&times;</button>
+                <h2 id="upload-modal-title">📢 Plakette beanspruchen</h2>
+                <p class="upload-subtitle" id="upload-billboard-name"></p>
+
+                <!-- Upload options -->
+                <div id="upload-options" class="upload-options">
+                    <button class="upload-option-btn" onclick="triggerUpload('camera')">
+                        <span class="upload-option-icon">📷</span>
+                        <span>Foto aufnehmen</span>
+                    </button>
+                    <button class="upload-option-btn" onclick="triggerUpload('image')">
+                        <span class="upload-option-icon">🖼️</span>
+                        <span>Bild hochladen</span>
+                    </button>
+                    <button class="upload-option-btn" onclick="triggerUpload('video')">
+                        <span class="upload-option-icon">🎥</span>
+                        <span>Video hochladen</span>
+                    </button>
+                    <button class="upload-option-btn" onclick="showLinkInput()">
+                        <span class="upload-option-icon">🔗</span>
+                        <span>Link einfügen</span>
+                    </button>
+                </div>
+
+                <!-- Link input (hidden by default) -->
+                <div id="upload-link-section" class="upload-link-section hidden">
+                    <label>URL einfügen (YouTube, Instagram, etc.)</label>
+                    <input type="url" id="upload-link-input" placeholder="https://..." />
+                    <button class="btn-link-back" onclick="hideLinkInput()">← Zurück</button>
+                </div>
+
+                <!-- Preview area -->
+                <div id="upload-preview" class="upload-preview hidden">
+                    <img id="upload-preview-img" class="upload-preview-media" />
+                    <video id="upload-preview-video" class="upload-preview-media hidden" controls></video>
+                    <div id="upload-preview-link" class="upload-preview-link hidden">
+                        <span>🔗</span>
+                        <span id="upload-preview-link-url"></span>
+                    </div>
+                </div>
+
+                <!-- Progress bar -->
+                <div id="upload-progress-container" class="upload-progress-container hidden">
+                    <div class="upload-progress-bar">
+                        <div id="upload-progress-fill" class="upload-progress-fill"></div>
+                    </div>
+                    <span id="upload-progress-text" class="upload-progress-text">Hochladen...</span>
+                </div>
+
+                <!-- Uploader name -->
+                <div id="upload-name-section" class="upload-name-section hidden">
+                    <label>Dein Name (optional)</label>
+                    <input type="text" id="upload-name-input" placeholder="Anonym" maxlength="30" />
+                </div>
+
+                <!-- Submit -->
+                <button id="upload-submit-btn" class="btn-upload-submit hidden" onclick="submitMediaUpload()">
+                    🚀 Plakette beanspruchen!
+                </button>
+
+                <!-- Hidden file inputs -->
+                <input type="file" id="file-input-camera" accept="image/*" capture="environment" style="display:none" />
+                <input type="file" id="file-input-image" accept="image/*" style="display:none" />
+                <input type="file" id="file-input-video" accept="video/*" style="display:none" />
+            </div>
+        </div>
     </div>
 
     <!-- PROFILE VIEW -->

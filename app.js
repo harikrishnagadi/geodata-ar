@@ -62,6 +62,12 @@ let userLat = 48.137, userLon = 11.576, userHeading = 0;
 let arActive = false, arSceneEl = null;
 let objects = [...SAMPLE_OBJECTS];
 
+// Upload state
+let uploadBillboard = null;
+let uploadFile = null;
+let uploadMediaType = null; // 'image', 'video', 'link'
+let uploadLinkUrl = null;
+
 // ──── User Stats (localStorage) ────
 function loadStats() {
     const today = new Date().toDateString();
@@ -114,9 +120,14 @@ function initMap() {
     objects.forEach(obj => {
         const statusClass = obj.status === "verified" ? "marker-verified" :
                            obj.status === "needs_check" ? "marker-needs-check" : "marker-outdated";
+        // Billboard markers: 📷 if has media, 📢 if text only
+        let iconEmoji = TYPE_ICONS[obj.type];
+        if (obj.type === "billboard" && obj.media) {
+            iconEmoji = "📷";
+        }
         const icon = L.divIcon({
             className: `marker-icon ${statusClass}`,
-            html: TYPE_ICONS[obj.type],
+            html: iconEmoji,
             iconSize: [32, 32],
             iconAnchor: [16, 16]
         });
@@ -136,6 +147,24 @@ function initMap() {
             }).addTo(map);
         }, null, { enableHighAccuracy: true });
     }
+
+    // Fetch billboard media state from server
+    fetchBillboardMedia();
+}
+
+async function fetchBillboardMedia() {
+    const billboards = objects.filter(o => o.type === "billboard");
+    for (const bb of billboards) {
+        try {
+            const res = await fetch(`/api/billboard/${bb.id}`);
+            if (res.ok) {
+                const data = await res.json();
+                if (data.media) {
+                    bb.media = data.media;
+                }
+            }
+        } catch (e) { /* ignore */ }
+    }
 }
 
 function showInfoPanel(obj) {
@@ -151,9 +180,17 @@ function showInfoPanel(obj) {
     `;
     if (obj.species) html += `<div class="info-row"><span>Art</span><span>${obj.species}</span></div>`;
     if (obj.planted) html += `<div class="info-row"><span>Gepflanzt</span><span>${obj.planted}</span></div>`;
-    if (obj.content) html += `<div class="info-row"><span>Inhalt</span><span>${obj.content}</span></div>`;
+
+    // Billboard media display
+    if (obj.type === "billboard" && obj.media) {
+        html += renderMediaDisplay(obj.media);
+    } else if (obj.content) {
+        html += `<div class="info-row"><span>Inhalt</span><span>${obj.content}</span></div>`;
+    }
+
     html += `<div class="info-row"><span>Zuletzt geprüft</span><span>${obj.lastVerified}</span></div>`;
     if (obj.type === "billboard") {
+        html += `<button class="btn-claim" onclick="openUploadModal(${obj.id})">📷 Plakette beanspruchen</button>`;
         html += `<button class="btn-ar" onclick="switchView('ar')">📷 In AR ansehen</button>`;
     }
     html += `<button class="btn-verify" onclick="openVerifyFromMap(${obj.id})">✅ Jetzt verifizieren</button>`;
@@ -162,10 +199,273 @@ function showInfoPanel(obj) {
     panel.classList.remove("hidden");
 }
 
+function renderMediaDisplay(media) {
+    let html = '';
+    const timeAgo = formatTimeAgo(media.timestamp);
+    const meta = `<div class="billboard-media-meta">Besetzt von ${media.uploader || 'Anonym'} vor ${timeAgo}</div>`;
+
+    if (media.media_type === "image") {
+        html += `<div class="billboard-media-container">
+            <img src="${media.url}" alt="Billboard Inhalt" />
+        </div>${meta}`;
+    } else if (media.media_type === "video") {
+        html += `<div class="billboard-media-container">
+            <video src="${media.url}" controls playsinline></video>
+        </div>${meta}`;
+    } else if (media.media_type === "link") {
+        const displayUrl = media.url.length > 50 ? media.url.substring(0, 50) + '...' : media.url;
+        const embedHtml = getLinkEmbed(media.url);
+        if (embedHtml) {
+            html += embedHtml;
+        }
+        html += `<a class="billboard-media-link" href="${media.url}" target="_blank" rel="noopener">
+            🔗 ${displayUrl}
+        </a>${meta}`;
+    }
+    return html;
+}
+
+function getLinkEmbed(url) {
+    // YouTube embed
+    const ytMatch = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
+    if (ytMatch) {
+        return `<div class="billboard-media-container" style="background:transparent;">
+            <iframe width="100%" height="200" src="https://www.youtube.com/embed/${ytMatch[1]}" 
+                frameborder="0" allowfullscreen style="border-radius:10px;"></iframe>
+        </div>`;
+    }
+    return null;
+}
+
+function formatTimeAgo(timestamp) {
+    if (!timestamp) return 'unbekannt';
+    const now = new Date();
+    const then = new Date(timestamp);
+    const diffMs = now - then;
+    const diffMin = Math.floor(diffMs / 60000);
+    if (diffMin < 1) return 'gerade eben';
+    if (diffMin < 60) return `${diffMin} Min.`;
+    const diffHrs = Math.floor(diffMin / 60);
+    if (diffHrs < 24) return `${diffHrs} Std.`;
+    const diffDays = Math.floor(diffHrs / 24);
+    return `${diffDays} Tag${diffDays > 1 ? 'en' : ''}`;
+}
+
 document.getElementById("info-close").addEventListener("click", () => {
     document.getElementById("info-panel").classList.add("hidden");
     selectedObject = null;
 });
+
+// ──── Upload Modal ────
+
+function openUploadModal(billboardId) {
+    const obj = objects.find(o => o.id === billboardId);
+    if (!obj) return;
+    uploadBillboard = obj;
+    uploadFile = null;
+    uploadMediaType = null;
+    uploadLinkUrl = null;
+
+    document.getElementById("upload-billboard-name").textContent = obj.name.replace("📢 ", "");
+    document.getElementById("upload-options").classList.remove("hidden");
+    document.getElementById("upload-link-section").classList.add("hidden");
+    document.getElementById("upload-preview").classList.add("hidden");
+    document.getElementById("upload-progress-container").classList.add("hidden");
+    document.getElementById("upload-name-section").classList.add("hidden");
+    document.getElementById("upload-submit-btn").classList.add("hidden");
+
+    // Reset previews
+    document.getElementById("upload-preview-img").classList.add("hidden");
+    document.getElementById("upload-preview-video").classList.add("hidden");
+    document.getElementById("upload-preview-link").classList.add("hidden");
+    document.getElementById("upload-link-input").value = "";
+    document.getElementById("upload-name-input").value = "";
+
+    document.getElementById("upload-modal").classList.remove("hidden");
+
+    // Close info panels behind modal
+    document.getElementById("info-panel").classList.add("hidden");
+    closeARInfo();
+}
+
+function closeUploadModal() {
+    document.getElementById("upload-modal").classList.add("hidden");
+    uploadBillboard = null;
+    uploadFile = null;
+    uploadMediaType = null;
+    uploadLinkUrl = null;
+}
+
+function triggerUpload(type) {
+    if (type === "camera") {
+        document.getElementById("file-input-camera").click();
+    } else if (type === "image") {
+        document.getElementById("file-input-image").click();
+    } else if (type === "video") {
+        document.getElementById("file-input-video").click();
+    }
+}
+
+// File input handlers
+document.getElementById("file-input-camera").addEventListener("change", handleFileSelect);
+document.getElementById("file-input-image").addEventListener("change", handleFileSelect);
+document.getElementById("file-input-video").addEventListener("change", handleFileSelect);
+
+function handleFileSelect(evt) {
+    const file = evt.target.files[0];
+    if (!file) return;
+    uploadFile = file;
+    uploadLinkUrl = null;
+    uploadMediaType = file.type.startsWith("video/") ? "video" : "image";
+
+    // Show preview
+    const previewContainer = document.getElementById("upload-preview");
+    const imgPreview = document.getElementById("upload-preview-img");
+    const videoPreview = document.getElementById("upload-preview-video");
+
+    imgPreview.classList.add("hidden");
+    videoPreview.classList.add("hidden");
+    document.getElementById("upload-preview-link").classList.add("hidden");
+
+    const objectUrl = URL.createObjectURL(file);
+    if (uploadMediaType === "image") {
+        imgPreview.src = objectUrl;
+        imgPreview.classList.remove("hidden");
+    } else {
+        videoPreview.src = objectUrl;
+        videoPreview.classList.remove("hidden");
+    }
+
+    previewContainer.classList.remove("hidden");
+    document.getElementById("upload-options").classList.add("hidden");
+    document.getElementById("upload-link-section").classList.add("hidden");
+    document.getElementById("upload-name-section").classList.remove("hidden");
+    document.getElementById("upload-submit-btn").classList.remove("hidden");
+
+    // Reset file input so same file can be re-selected
+    evt.target.value = "";
+}
+
+function showLinkInput() {
+    document.getElementById("upload-options").classList.add("hidden");
+    document.getElementById("upload-link-section").classList.remove("hidden");
+
+    const linkInput = document.getElementById("upload-link-input");
+    linkInput.focus();
+    linkInput.addEventListener("input", handleLinkInput);
+}
+
+function hideLinkInput() {
+    document.getElementById("upload-link-section").classList.add("hidden");
+    document.getElementById("upload-options").classList.remove("hidden");
+    document.getElementById("upload-preview").classList.add("hidden");
+    document.getElementById("upload-submit-btn").classList.add("hidden");
+    document.getElementById("upload-name-section").classList.add("hidden");
+    uploadLinkUrl = null;
+}
+
+function handleLinkInput(evt) {
+    const url = evt.target.value.trim();
+    if (!url) {
+        document.getElementById("upload-preview").classList.add("hidden");
+        document.getElementById("upload-submit-btn").classList.add("hidden");
+        document.getElementById("upload-name-section").classList.add("hidden");
+        return;
+    }
+    uploadLinkUrl = url;
+    uploadFile = null;
+    uploadMediaType = "link";
+
+    // Show link preview
+    document.getElementById("upload-preview-img").classList.add("hidden");
+    document.getElementById("upload-preview-video").classList.add("hidden");
+    const linkPreview = document.getElementById("upload-preview-link");
+    document.getElementById("upload-preview-link-url").textContent = url;
+    linkPreview.classList.remove("hidden");
+    document.getElementById("upload-preview").classList.remove("hidden");
+    document.getElementById("upload-name-section").classList.remove("hidden");
+    document.getElementById("upload-submit-btn").classList.remove("hidden");
+}
+
+async function submitMediaUpload() {
+    if (!uploadBillboard) return;
+
+    const submitBtn = document.getElementById("upload-submit-btn");
+    submitBtn.disabled = true;
+    submitBtn.textContent = "⏳ Wird hochgeladen...";
+
+    const progressContainer = document.getElementById("upload-progress-container");
+    const progressFill = document.getElementById("upload-progress-fill");
+    const progressText = document.getElementById("upload-progress-text");
+    progressContainer.classList.remove("hidden");
+    progressFill.style.width = "10%";
+
+    const uploader = document.getElementById("upload-name-input").value.trim() || "Anonym";
+
+    try {
+        const formData = new FormData();
+        formData.append("uploader", uploader);
+
+        if (uploadMediaType === "link") {
+            formData.append("url", uploadLinkUrl);
+        } else if (uploadFile) {
+            formData.append("file", uploadFile);
+        } else {
+            throw new Error("Keine Datei oder URL ausgewählt");
+        }
+
+        // Simulate progress
+        let progress = 10;
+        const progressInterval = setInterval(() => {
+            if (progress < 85) {
+                progress += Math.random() * 15;
+                progressFill.style.width = `${Math.min(progress, 85)}%`;
+            }
+        }, 200);
+
+        const res = await fetch(`/api/billboard/${uploadBillboard.id}/media`, {
+            method: "POST",
+            body: formData,
+        });
+
+        clearInterval(progressInterval);
+
+        if (!res.ok) {
+            const err = await res.json();
+            throw new Error(err.detail || "Upload fehlgeschlagen");
+        }
+
+        const data = await res.json();
+
+        // Update local state
+        const obj = objects.find(o => o.id === uploadBillboard.id);
+        if (obj) {
+            obj.media = data.media;
+        }
+
+        progressFill.style.width = "100%";
+        progressText.textContent = "✅ Erfolgreich hochgeladen!";
+
+        addPoints(15, "new");
+
+        // Close modal after brief delay
+        setTimeout(() => {
+            closeUploadModal();
+            showToast("📢 Plakette beansprucht! 🎉");
+            // Refresh AR if active
+            if (arActive) {
+                stopAR();
+                startAR();
+            }
+        }, 800);
+
+    } catch (err) {
+        progressFill.style.width = "0%";
+        progressText.textContent = `❌ Fehler: ${err.message}`;
+        submitBtn.disabled = false;
+        submitBtn.textContent = "🚀 Plakette beanspruchen!";
+    }
+}
 
 // ──── AR — A-Frame + AR.js Location-Based ────
 
@@ -211,70 +511,198 @@ function startAR() {
         // Wrapper entity anchored to GPS coordinates
         const entity = document.createElement("a-entity");
         entity.setAttribute("gps-new-entity-place", `latitude: ${obj.lat}; longitude: ${obj.lon}`);
-        entity.setAttribute("position", "0 0.1 0"); // 0.1m — almost on the ground
+        entity.setAttribute("position", "0 0.1 0");
         entity.classList.add("clickable");
         entity.dataset.objectId = obj.id;
 
-        // Billboard backing plane (dark blue, like a digital sign)
-        const plane = document.createElement("a-plane");
-        plane.setAttribute("width", "3");
-        plane.setAttribute("height", "2");
-        plane.setAttribute("color", "#1a1a2e");
-        plane.setAttribute("opacity", "0.92");
-        plane.setAttribute("side", "double");
-        plane.setAttribute("look-at", "[gps-new-camera]");
-        entity.appendChild(plane);
+        // Check if billboard has media
+        const hasMedia = obj.media && obj.media.media_type;
 
-        // Glowing border — slightly larger plane behind
-        const border = document.createElement("a-plane");
-        border.setAttribute("width", "3.15");
-        border.setAttribute("height", "2.15");
-        border.setAttribute("color", "#00d4ff");
-        border.setAttribute("opacity", "0.6");
-        border.setAttribute("position", "0 0 -0.02");
-        border.setAttribute("side", "double");
-        border.setAttribute("look-at", "[gps-new-camera]");
-        entity.appendChild(border);
+        if (hasMedia && obj.media.media_type === "image") {
+            // Show image on the billboard plane
+            const imgPlane = document.createElement("a-image");
+            imgPlane.setAttribute("src", obj.media.url);
+            imgPlane.setAttribute("width", "3");
+            imgPlane.setAttribute("height", "2");
+            imgPlane.setAttribute("side", "double");
+            imgPlane.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(imgPlane);
 
-        // Header text
-        const header = document.createElement("a-text");
-        header.setAttribute("value", "DIGITALE PLAKETTE");
-        header.setAttribute("color", "#00d4ff");
-        header.setAttribute("align", "center");
-        header.setAttribute("width", "2.5");
-        header.setAttribute("position", "0 0.65 0.03");
-        header.setAttribute("look-at", "[gps-new-camera]");
-        entity.appendChild(header);
+            // Glowing border
+            const border = document.createElement("a-plane");
+            border.setAttribute("width", "3.15");
+            border.setAttribute("height", "2.15");
+            border.setAttribute("color", "#00d4ff");
+            border.setAttribute("opacity", "0.6");
+            border.setAttribute("position", "0 0 -0.02");
+            border.setAttribute("side", "double");
+            border.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(border);
 
-        // Content text — truncate for 3D readability
-        const displayText = (obj.content || "Platz für Ihre Nachricht!").substring(0, 80);
-        const contentText = document.createElement("a-text");
-        contentText.setAttribute("value", displayText);
-        contentText.setAttribute("color", "#ffffff");
-        contentText.setAttribute("align", "center");
-        contentText.setAttribute("width", "2.2");
-        contentText.setAttribute("position", "0 0.1 0.03");
-        contentText.setAttribute("baseline", "center");
-        contentText.setAttribute("look-at", "[gps-new-camera]");
-        entity.appendChild(contentText);
+            // Uploader label
+            const uploaderLabel = document.createElement("a-text");
+            uploaderLabel.setAttribute("value", `Besetzt von ${obj.media.uploader || 'Anonym'}`);
+            uploaderLabel.setAttribute("color", "#00d4ff");
+            uploaderLabel.setAttribute("align", "center");
+            uploaderLabel.setAttribute("width", "2.5");
+            uploaderLabel.setAttribute("position", "0 -1.2 0.03");
+            uploaderLabel.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(uploaderLabel);
 
-        // Name / location label at bottom
-        const label = document.createElement("a-text");
-        label.setAttribute("value", obj.name.replace("📢 ", ""));
-        label.setAttribute("color", "#6a8caf");
-        label.setAttribute("align", "center");
-        label.setAttribute("width", "2");
-        label.setAttribute("position", "0 -0.55 0.03");
-        label.setAttribute("look-at", "[gps-new-camera]");
-        entity.appendChild(label);
+        } else if (hasMedia && obj.media.media_type === "video") {
+            // Video: show dark plane with play icon
+            const plane = document.createElement("a-plane");
+            plane.setAttribute("width", "3");
+            plane.setAttribute("height", "2");
+            plane.setAttribute("color", "#1a1a2e");
+            plane.setAttribute("opacity", "0.92");
+            plane.setAttribute("side", "double");
+            plane.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(plane);
 
-        // Status indicator sphere
-        const statusColor = STATUS_COLORS[obj.status] || "#2ecc71";
-        const statusDot = document.createElement("a-sphere");
-        statusDot.setAttribute("radius", "0.08");
-        statusDot.setAttribute("color", statusColor);
-        statusDot.setAttribute("position", "1.3 0.75 0.03");
-        entity.appendChild(statusDot);
+            const border = document.createElement("a-plane");
+            border.setAttribute("width", "3.15");
+            border.setAttribute("height", "2.15");
+            border.setAttribute("color", "#ff6b6b");
+            border.setAttribute("opacity", "0.6");
+            border.setAttribute("position", "0 0 -0.02");
+            border.setAttribute("side", "double");
+            border.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(border);
+
+            const playIcon = document.createElement("a-text");
+            playIcon.setAttribute("value", "▶ VIDEO");
+            playIcon.setAttribute("color", "#ffffff");
+            playIcon.setAttribute("align", "center");
+            playIcon.setAttribute("width", "4");
+            playIcon.setAttribute("position", "0 0.2 0.03");
+            playIcon.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(playIcon);
+
+            const nameLabel = document.createElement("a-text");
+            nameLabel.setAttribute("value", obj.name.replace("📢 ", ""));
+            nameLabel.setAttribute("color", "#ff6b6b");
+            nameLabel.setAttribute("align", "center");
+            nameLabel.setAttribute("width", "2");
+            nameLabel.setAttribute("position", "0 -0.4 0.03");
+            nameLabel.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(nameLabel);
+
+            const uploaderLabel = document.createElement("a-text");
+            uploaderLabel.setAttribute("value", `Besetzt von ${obj.media.uploader || 'Anonym'}`);
+            uploaderLabel.setAttribute("color", "#6a8caf");
+            uploaderLabel.setAttribute("align", "center");
+            uploaderLabel.setAttribute("width", "2.5");
+            uploaderLabel.setAttribute("position", "0 -1.2 0.03");
+            uploaderLabel.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(uploaderLabel);
+
+        } else if (hasMedia && obj.media.media_type === "link") {
+            // Link: show card style
+            const plane = document.createElement("a-plane");
+            plane.setAttribute("width", "3");
+            plane.setAttribute("height", "2");
+            plane.setAttribute("color", "#1a1a2e");
+            plane.setAttribute("opacity", "0.92");
+            plane.setAttribute("side", "double");
+            plane.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(plane);
+
+            const border = document.createElement("a-plane");
+            border.setAttribute("width", "3.15");
+            border.setAttribute("height", "2.15");
+            border.setAttribute("color", "#f39c12");
+            border.setAttribute("opacity", "0.6");
+            border.setAttribute("position", "0 0 -0.02");
+            border.setAttribute("side", "double");
+            border.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(border);
+
+            const linkIcon = document.createElement("a-text");
+            linkIcon.setAttribute("value", "🔗 LINK");
+            linkIcon.setAttribute("color", "#f39c12");
+            linkIcon.setAttribute("align", "center");
+            linkIcon.setAttribute("width", "3");
+            linkIcon.setAttribute("position", "0 0.4 0.03");
+            linkIcon.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(linkIcon);
+
+            const linkUrl = document.createElement("a-text");
+            const displayUrl = (obj.media.url || "").substring(0, 40);
+            linkUrl.setAttribute("value", displayUrl);
+            linkUrl.setAttribute("color", "#ffffff");
+            linkUrl.setAttribute("align", "center");
+            linkUrl.setAttribute("width", "2");
+            linkUrl.setAttribute("position", "0 -0.1 0.03");
+            linkUrl.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(linkUrl);
+
+            const uploaderLabel = document.createElement("a-text");
+            uploaderLabel.setAttribute("value", `Besetzt von ${obj.media.uploader || 'Anonym'}`);
+            uploaderLabel.setAttribute("color", "#6a8caf");
+            uploaderLabel.setAttribute("align", "center");
+            uploaderLabel.setAttribute("width", "2.5");
+            uploaderLabel.setAttribute("position", "0 -1.2 0.03");
+            uploaderLabel.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(uploaderLabel);
+
+        } else {
+            // Default: text-only billboard (original style)
+            const plane = document.createElement("a-plane");
+            plane.setAttribute("width", "3");
+            plane.setAttribute("height", "2");
+            plane.setAttribute("color", "#1a1a2e");
+            plane.setAttribute("opacity", "0.92");
+            plane.setAttribute("side", "double");
+            plane.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(plane);
+
+            const border = document.createElement("a-plane");
+            border.setAttribute("width", "3.15");
+            border.setAttribute("height", "2.15");
+            border.setAttribute("color", "#00d4ff");
+            border.setAttribute("opacity", "0.6");
+            border.setAttribute("position", "0 0 -0.02");
+            border.setAttribute("side", "double");
+            border.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(border);
+
+            const header = document.createElement("a-text");
+            header.setAttribute("value", "DIGITALE PLAKETTE");
+            header.setAttribute("color", "#00d4ff");
+            header.setAttribute("align", "center");
+            header.setAttribute("width", "2.5");
+            header.setAttribute("position", "0 0.65 0.03");
+            header.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(header);
+
+            const displayText = (obj.content || "Platz für Ihre Nachricht!").substring(0, 80);
+            const contentText = document.createElement("a-text");
+            contentText.setAttribute("value", displayText);
+            contentText.setAttribute("color", "#ffffff");
+            contentText.setAttribute("align", "center");
+            contentText.setAttribute("width", "2.2");
+            contentText.setAttribute("position", "0 0.1 0.03");
+            contentText.setAttribute("baseline", "center");
+            contentText.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(contentText);
+
+            const label = document.createElement("a-text");
+            label.setAttribute("value", obj.name.replace("📢 ", ""));
+            label.setAttribute("color", "#6a8caf");
+            label.setAttribute("align", "center");
+            label.setAttribute("width", "2");
+            label.setAttribute("position", "0 -0.55 0.03");
+            label.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(label);
+
+            const statusColor = STATUS_COLORS[obj.status] || "#2ecc71";
+            const statusDot = document.createElement("a-sphere");
+            statusDot.setAttribute("radius", "0.08");
+            statusDot.setAttribute("color", statusColor);
+            statusDot.setAttribute("position", "1.3 0.75 0.03");
+            entity.appendChild(statusDot);
+        }
 
         scene.appendChild(entity);
     });
@@ -324,7 +752,6 @@ function setupARClickHandler(scene) {
                 const scale = currentDistance / initialPinchDistance;
                 currentZoom = Math.max(0.5, Math.min(3.0, scale));
 
-                // Scale all billboard entities
                 const entities = scene.querySelectorAll("[gps-new-entity-place]");
                 entities.forEach(e => {
                     e.setAttribute("scale", `${currentZoom} ${currentZoom} ${currentZoom}`);
@@ -340,7 +767,6 @@ function setupARClickHandler(scene) {
 
         // Tap handler for billboards
         canvas.addEventListener("click", (evt) => {
-            // Cast a ray from camera through click point
             const rect = canvas.getBoundingClientRect();
             const x = ((evt.clientX - rect.left) / rect.width) * 2 - 1;
             const y = -((evt.clientY - rect.top) / rect.height) * 2 + 1;
@@ -349,7 +775,6 @@ function setupARClickHandler(scene) {
             const raycaster = new THREE.Raycaster();
             raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
 
-            // Get all gps-new-entity-place entities
             const entities = scene.querySelectorAll("[gps-new-entity-place]");
             const meshes = [];
             entities.forEach(ent => {
@@ -380,13 +805,21 @@ function showARInfo(obj) {
     const statusDot = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${STATUS_COLORS[obj.status]};margin-right:6px;"></span>`;
     const dist = haversine(userLat, userLon, obj.lat, obj.lon);
 
+    let mediaHtml = '';
+    if (obj.media) {
+        mediaHtml = renderMediaDisplay(obj.media);
+    } else if (obj.content) {
+        mediaHtml = `<p class="ar-info-message">${obj.content}</p>`;
+    }
+
     content.innerHTML = `
         <span class="info-type">📢 ${TYPE_LABELS[obj.type]}</span>
         <h3>${obj.name}</h3>
-        <p class="ar-info-message">${obj.content || ""}</p>
+        ${mediaHtml}
         <div class="info-row"><span>Status</span><span>${statusDot}${STATUS_LABELS[obj.status]}</span></div>
         <div class="info-row"><span>Entfernung</span><span>${Math.round(dist)}m</span></div>
         <div class="info-row"><span>Zuletzt geprüft</span><span>${obj.lastVerified}</span></div>
+        <button class="btn-claim" onclick="openUploadModal(${obj.id})">📷 Plakette beanspruchen</button>
         <button class="btn-verify" onclick="openVerifyModal(objects.find(o=>o.id===${obj.id}))">✅ Jetzt verifizieren</button>
     `;
     overlay.classList.remove("hidden");
@@ -400,9 +833,7 @@ function stopAR() {
     if (!arActive) return;
     arActive = false;
 
-    // Destroy the A-Frame scene completely to release camera
     if (arSceneEl) {
-        // Stop all video tracks
         const videos = arSceneEl.querySelectorAll("video");
         videos.forEach(v => {
             if (v.srcObject) {
@@ -413,7 +844,6 @@ function stopAR() {
         arSceneEl.parentNode?.removeChild(arSceneEl);
         arSceneEl = null;
     }
-    // Also clean any stray video elements AR.js might leave
     document.querySelectorAll("video[autoplay]").forEach(v => {
         if (v.srcObject) {
             v.srcObject.getTracks().forEach(t => t.stop());
@@ -476,7 +906,6 @@ async function submitVerification() {
     const newContent = document.getElementById("verify-content")?.value || null;
     const note = document.getElementById("verify-note")?.value || "";
 
-    // Send to backend
     try {
         await fetch("/api/verify", {
             method: "POST",
@@ -496,7 +925,6 @@ async function submitVerification() {
         console.warn("Backend nicht erreichbar, lokal gespeichert");
     }
 
-    // Update local state
     const obj = objects.find(o => o.id === selectedObject.id);
     if (obj) {
         obj.status = exists === "no" ? "outdated" : "verified";
