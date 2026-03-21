@@ -873,7 +873,14 @@ function showARInfo(obj) {
     const dist = haversine(userLat, userLon, obj.lat, obj.lon);
 
     let mediaHtml = '';
-    if (obj.media) {
+    if (obj.media && obj.media.media_type === "video") {
+        mediaHtml = `
+            <div style="text-align:center;margin:8px 0;">
+                <button onclick="playVideoInAR('${obj.media.url}')" style="background:#ff6b6b;color:white;border:none;padding:12px 24px;border-radius:8px;font-size:16px;cursor:pointer;">
+                    ▶ Video abspielen
+                </button>
+            </div>`;
+    } else if (obj.media) {
         mediaHtml = renderMediaDisplay(obj.media);
     } else if (obj.content) {
         mediaHtml = `<p class="ar-info-message">${obj.content}</p>`;
@@ -894,6 +901,36 @@ function showARInfo(obj) {
 
 function closeARInfo() {
     document.getElementById("ar-info-overlay").classList.add("hidden");
+}
+
+// Fullscreen video player for AR view
+function playVideoInAR(videoUrl) {
+    let player = document.getElementById("ar-video-player");
+    if (!player) {
+        player = document.createElement("div");
+        player.id = "ar-video-player";
+        player.style.cssText = "position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(0,0,0,0.95);z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;";
+        player.innerHTML = `
+            <button onclick="closeVideoPlayer()" style="position:absolute;top:16px;right:16px;background:rgba(255,255,255,0.2);border:none;color:white;font-size:24px;width:44px;height:44px;border-radius:50%;cursor:pointer;">✕</button>
+            <video id="ar-video-element" controls autoplay playsinline style="max-width:95vw;max-height:80vh;border-radius:12px;"></video>
+            <p style="color:#888;font-size:12px;margin-top:12px;">Tippe ✕ oder außerhalb zum Schließen</p>
+        `;
+        player.addEventListener("click", (e) => { if (e.target === player) closeVideoPlayer(); });
+        document.body.appendChild(player);
+    }
+    player.style.display = "flex";
+    const videoEl = document.getElementById("ar-video-element");
+    videoEl.src = videoUrl;
+    videoEl.play().catch(() => {}); // autoplay might be blocked
+}
+
+function closeVideoPlayer() {
+    const player = document.getElementById("ar-video-player");
+    if (player) {
+        const videoEl = document.getElementById("ar-video-element");
+        if (videoEl) { videoEl.pause(); videoEl.src = ""; }
+        player.style.display = "none";
+    }
 }
 
 function stopAR() {
