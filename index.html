@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>GeoPlay München</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <meta name="theme-color" content="#003366">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body>
+    <!-- MAP VIEW -->
+    <div id="view-map" class="view active">
+        <div id="map-header" class="header">
+            <h1>🌳 GeoPlay München</h1>
+            <div class="header-subtitle">Geodaten entdecken & verifizieren</div>
+        </div>
+        <div id="map"></div>
+        <div id="info-panel" class="info-panel hidden">
+            <button id="info-close" class="info-close">&times;</button>
+            <div id="info-content"></div>
+        </div>
+    </div>
+
+    <!-- AR VIEW -->
+    <div id="view-ar" class="view">
+        <div id="ar-container">
+            <video id="ar-video" autoplay playsinline></video>
+            <canvas id="ar-canvas"></canvas>
+            <div id="ar-overlay"></div>
+            <div id="ar-status" class="ar-status">
+                <span id="ar-gps-status">📍 GPS wird gesucht...</span>
+                <span id="ar-heading-status">🧭 —°</span>
+            </div>
+        </div>
+        <div id="verify-modal" class="modal hidden">
+            <div class="modal-content">
+                <button class="modal-close" onclick="closeVerifyModal()">&times;</button>
+                <h2 id="modal-title">Objekt verifizieren</h2>
+                <div id="modal-body"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PROFILE VIEW -->
+    <div id="view-profile" class="view">
+        <div class="profile-header">
+            <div class="profile-avatar">🌿</div>
+            <h2>Entdecker*in</h2>
+            <div class="profile-level" id="profile-level">Level 1 — Neuling</div>
+        </div>
+        <div class="profile-stats">
+            <div class="stat-card">
+                <div class="stat-number" id="stat-points">0</div>
+                <div class="stat-label">Punkte heute</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="stat-verified">0</div>
+                <div class="stat-label">Verifiziert</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="stat-new">0</div>
+                <div class="stat-label">Neu entdeckt</div>
+            </div>
+        </div>
+        <div class="profile-section">
+            <h3>🏘️ Deine Nachbarschaft: Schwabing</h3>
+            <div class="neighborhood-stats">
+                <div class="neighborhood-item">
+                    <span>Bäume kartiert</span>
+                    <span class="neighborhood-value">847</span>
+                </div>
+                <div class="neighborhood-item">
+                    <span>Bänke erfasst</span>
+                    <span class="neighborhood-value">234</span>
+                </div>
+                <div class="neighborhood-item">
+                    <span>Letzte Aktualisierung</span>
+                    <span class="neighborhood-value">Heute</span>
+                </div>
+            </div>
+        </div>
+        <div class="profile-section">
+            <h3>🏆 Bestenliste — Diese Woche</h3>
+            <div id="leaderboard" class="leaderboard"></div>
+        </div>
+        <div class="disclaimer">
+            Prototyp — Münchner Innovationswettbewerb 2026
+        </div>
+    </div>
+
+    <!-- BOTTOM NAV -->
+    <nav id="bottom-nav">
+        <button class="nav-btn active" data-view="map">
+            <span class="nav-icon">🗺️</span>
+            <span class="nav-label">Karte</span>
+        </button>
+        <button class="nav-btn" data-view="ar">
+            <span class="nav-icon">📷</span>
+            <span class="nav-label">AR</span>
+        </button>
+        <button class="nav-btn" data-view="profile">
+            <span class="nav-icon">👤</span>
+            <span class="nav-label">Profil</span>
+        </button>
+    </nav>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/app.js"></script>
+</body>
+</html>
