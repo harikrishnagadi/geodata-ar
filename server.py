@@ -14,8 +14,10 @@ from pydantic import BaseModel
 app = FastAPI(title="GeoPlay München API", version="0.2.0")
 
 DATA_FILE = Path(__file__).parent / "data.json"
-BILLBOARDS_FILE = Path(__file__).parent / "billboards.json"
-UPLOADS_DIR = Path(__file__).parent / "uploads"
+# Use persistent volume on Railway (/data), fallback to local for dev
+_data_dir = Path("/data") if Path("/data").exists() else Path(__file__).parent
+BILLBOARDS_FILE = _data_dir / "billboards.json"
+UPLOADS_DIR = _data_dir / "uploads"
 UPLOADS_DIR.mkdir(exist_ok=True)
 
 ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml"}
