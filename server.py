@@ -35,6 +35,17 @@ INITIAL_OBJECTS = [
     {"id": 18, "type": "lamppost", "name": "Kandelaber Maximilianstraße 3", "species": None, "lat": 48.1390, "lon": 11.5895, "planted": None, "status": "outdated", "lastVerified": "2024-09-01"},
     {"id": 19, "type": "lamppost", "name": "Odeonsplatz Laterne West", "species": None, "lat": 48.1425, "lon": 11.5770, "planted": None, "status": "verified", "lastVerified": "2026-03-08"},
     {"id": 20, "type": "lamppost", "name": "Odeonsplatz Laterne Ost", "species": None, "lat": 48.1420, "lon": 11.5790, "planted": None, "status": "verified", "lastVerified": "2026-02-20"},
+    # Billboards — shown in AR view
+    {"id": 21, "type": "billboard", "name": "Digitale Plakette Heßstraße 38", "species": None, "lat": 48.1517, "lon": 11.5670, "planted": None, "status": "verified", "lastVerified": "2026-03-21", "content": "Willkommen bei GeoPlay München! Entdecke deine Stadt mit Augmented Reality."},
+    {"id": 22, "type": "billboard", "name": "Plakette Marienplatz", "species": None, "lat": 48.1372, "lon": 11.5755, "planted": None, "status": "verified", "lastVerified": "2026-03-20", "content": "Marienplatz — Herz der Stadt. Nächste Veranstaltung: Ostermarkt ab 28. März!"},
+    {"id": 23, "type": "billboard", "name": "Plakette Odeonsplatz", "species": None, "lat": 48.1425, "lon": 11.5770, "planted": None, "status": "verified", "lastVerified": "2026-03-19", "content": "Odeonsplatz Open Air 2026 — Klassik unter Sternen. Tickets jetzt verfügbar!"},
+    {"id": 24, "type": "billboard", "name": "Plakette Viktualienmarkt", "species": None, "lat": 48.1352, "lon": 11.5762, "planted": None, "status": "needs_check", "lastVerified": "2026-03-18", "content": "Viktualienmarkt — Frische Produkte direkt vom Erzeuger. Mo-Sa 8-20 Uhr"},
+    {"id": 25, "type": "billboard", "name": "Plakette Leopoldstraße/Uni", "species": None, "lat": 48.1565, "lon": 11.5810, "planted": None, "status": "verified", "lastVerified": "2026-03-21", "content": "LMU & TUM Campus — Semesterstart 14. April. Willkommen zurück, Studierende!"},
+    # Extra map-only objects near Heßstraße
+    {"id": 26, "type": "tree", "name": "Linde Heßstraße", "species": "Tilia cordata", "lat": 48.1519, "lon": 11.5672, "planted": 1995, "status": "needs_check", "lastVerified": "2025-12-01"},
+    {"id": 27, "type": "bench", "name": "Sitzbank Heßstraße/Arcisstraße", "species": None, "lat": 48.1515, "lon": 11.5665, "planted": None, "status": "verified", "lastVerified": "2026-03-10"},
+    {"id": 28, "type": "tree", "name": "Kastanie TUM Nordcampus", "species": "Aesculus hippocastanum", "lat": 48.1520, "lon": 11.5675, "planted": 1970, "status": "outdated", "lastVerified": "2024-05-15"},
+    {"id": 29, "type": "lamppost", "name": "Straßenlaterne Heßstraße", "species": None, "lat": 48.1514, "lon": 11.5668, "planted": None, "status": "verified", "lastVerified": "2026-02-28"},
 ]
 
 
@@ -61,6 +72,7 @@ class VerifyRequest(BaseModel):
     object_id: int
     exists: str
     species: str | None = None
+    content: str | None = None
     note: str = ""
     lat: float | None = None
     lon: float | None = None
@@ -100,6 +112,8 @@ def verify_object(req: VerifyRequest):
             obj["lastVerified"] = datetime.now().strftime("%Y-%m-%d")
             if req.species:
                 obj["species"] = req.species
+            if req.content:
+                obj["content"] = req.content
             break
     # Log verification
     data.setdefault("verifications", []).append({

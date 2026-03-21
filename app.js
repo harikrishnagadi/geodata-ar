@@ -1,6 +1,6 @@
 /* === GeoPlay München — App Logic === */
 
-// ──── Sample Geodata: 20 real Munich locations ────
+// ──── Sample Geodata: Munich locations ────
 const SAMPLE_OBJECTS = [
     // Trees — Englischer Garten
     { id: 1, type: "tree", name: "Rotbuche", species: "Fagus sylvatica", lat: 48.1535, lon: 11.5875, planted: 1965, status: "verified", lastVerified: "2026-03-15" },
@@ -29,23 +29,35 @@ const SAMPLE_OBJECTS = [
     // Lampposts — Odeonsplatz
     { id: 19, type: "lamppost", name: "Odeonsplatz Laterne West", species: null, lat: 48.1425, lon: 11.5770, planted: null, status: "verified", lastVerified: "2026-03-08" },
     { id: 20, type: "lamppost", name: "Odeonsplatz Laterne Ost", species: null, lat: 48.1420, lon: 11.5790, planted: null, status: "verified", lastVerified: "2026-02-20" },
-    // Heßstraße / Maxvorstadt area
-    { id: 21, type: "billboard", name: "📢 Digitale Werbetafel Heßstraße 38", species: null, lat: 48.1517, lon: 11.5670, planted: null, status: "verified", lastVerified: "2026-03-21", content: "Willkommen bei GeoPlay München! Tippen Sie hier, um Ihre eigene Nachricht zu hinterlassen." },
-    { id: 22, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1519, lon: 11.5672, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
-    { id: 23, type: "bench", name: "Sitzbank Heßstraße/Arcisstraße", species: null, lat: 48.1515, lon: 11.5665, planted: null, status: "verified", lastVerified: "2026-03-10" },
-    { id: 24, type: "tree", name: "Kastanie TUM Nordcampus", species: "Aesculus hippocastanum", lat: 48.1520, lon: 11.5675, planted: 1970, status: "outdated", lastVerified: "2024-05-15" },
-    { id: 25, type: "lamppost", name: "Straßenlaterne Heßstraße", species: null, lat: 48.1514, lon: 11.5668, planted: null, status: "verified", lastVerified: "2026-02-28" },
+
+    // ──── BILLBOARDS — Shown in AR view ────
+    { id: 21, type: "billboard", name: "📢 Digitale Plakette Heßstraße 38", species: null, lat: 48.1517, lon: 11.5670, planted: null, status: "verified", lastVerified: "2026-03-21",
+      content: "Willkommen bei GeoPlay München! Entdecke deine Stadt mit Augmented Reality. Tippe hier für mehr Infos." },
+    { id: 22, type: "billboard", name: "📢 Plakette Marienplatz", species: null, lat: 48.1372, lon: 11.5755, planted: null, status: "verified", lastVerified: "2026-03-20",
+      content: "🏛️ Marienplatz — Herz der Stadt. Nächste Veranstaltung: Ostermarkt ab 28. März!" },
+    { id: 23, type: "billboard", name: "📢 Plakette Odeonsplatz", species: null, lat: 48.1425, lon: 11.5770, planted: null, status: "verified", lastVerified: "2026-03-19",
+      content: "🎵 Odeonsplatz Open Air 2026 — Klassik unter Sternen. Tickets jetzt verfügbar!" },
+    { id: 24, type: "billboard", name: "📢 Plakette Viktualienmarkt", species: null, lat: 48.1352, lon: 11.5762, planted: null, status: "needs_check", lastVerified: "2026-03-18",
+      content: "🥨 Viktualienmarkt — Frische Produkte direkt vom Erzeuger. Öffnungszeiten: Mo-Sa 8-20 Uhr" },
+    { id: 25, type: "billboard", name: "📢 Plakette Leopoldstraße/Uni", species: null, lat: 48.1565, lon: 11.5810, planted: null, status: "verified", lastVerified: "2026-03-21",
+      content: "📚 LMU & TUM Campus — Semesterstart 14. April. Willkommen zurück, Studierende!" },
+
+    // Extra trees/benches/lampposts near Heßstraße (map-only)
+    { id: 26, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1519, lon: 11.5672, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
+    { id: 27, type: "bench", name: "Sitzbank Heßstraße/Arcisstraße", species: null, lat: 48.1515, lon: 11.5665, planted: null, status: "verified", lastVerified: "2026-03-10" },
+    { id: 28, type: "tree", name: "Kastanie TUM Nordcampus", species: "Aesculus hippocastanum", lat: 48.1520, lon: 11.5675, planted: 1970, status: "outdated", lastVerified: "2024-05-15" },
+    { id: 29, type: "lamppost", name: "Straßenlaterne Heßstraße", species: null, lat: 48.1514, lon: 11.5668, planted: null, status: "verified", lastVerified: "2026-02-28" },
 ];
 
 const TYPE_ICONS = { tree: "🌳", bench: "🪑", lamppost: "🏮", billboard: "📢" };
-const TYPE_LABELS = { tree: "Baum", bench: "Sitzbank", lamppost: "Straßenlaterne", billboard: "Digitale Werbetafel" };
+const TYPE_LABELS = { tree: "Baum", bench: "Sitzbank", lamppost: "Straßenlaterne", billboard: "Digitale Plakette" };
 const STATUS_COLORS = { verified: "#2ecc71", needs_check: "#f39c12", outdated: "#e74c3c" };
 const STATUS_LABELS = { verified: "Verifiziert", needs_check: "Prüfung nötig", outdated: "Veraltet" };
 
 // ──── State ────
 let map, userMarker, selectedObject = null;
 let userLat = 48.137, userLon = 11.576, userHeading = 0;
-let arStream = null, arInterval = null;
+let arActive = false, arSceneEl = null;
 let objects = [...SAMPLE_OBJECTS];
 
 // ──── User Stats (localStorage) ────
@@ -137,8 +149,11 @@ function showInfoPanel(obj) {
     `;
     if (obj.species) html += `<div class="info-row"><span>Art</span><span>${obj.species}</span></div>`;
     if (obj.planted) html += `<div class="info-row"><span>Gepflanzt</span><span>${obj.planted}</span></div>`;
+    if (obj.content) html += `<div class="info-row"><span>Inhalt</span><span>${obj.content}</span></div>`;
     html += `<div class="info-row"><span>Zuletzt geprüft</span><span>${obj.lastVerified}</span></div>`;
-    html += `<button class="btn-ar" onclick="switchView('ar')">📷 AR ansehen</button>`;
+    if (obj.type === "billboard") {
+        html += `<button class="btn-ar" onclick="switchView('ar')">📷 In AR ansehen</button>`;
+    }
     html += `<button class="btn-verify" onclick="openVerifyFromMap(${obj.id})">✅ Jetzt verifizieren</button>`;
 
     content.innerHTML = html;
@@ -150,115 +165,227 @@ document.getElementById("info-close").addEventListener("click", () => {
     selectedObject = null;
 });
 
-// ──── AR ────
-async function startAR() {
-    const video = document.getElementById("ar-video");
-    const overlay = document.getElementById("ar-overlay");
+// ──── AR — A-Frame + AR.js Location-Based ────
 
-    // Try camera
-    try {
-        if (!arStream) {
-            arStream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 720 } }
-            });
-            video.srcObject = arStream;
-        }
-    } catch (e) {
-        overlay.innerHTML = `<div style="color:white;text-align:center;padding:40px;font-size:16px;">
-            📷 Kamera nicht verfügbar<br><small>Bitte Kamerazugriff erlauben</small></div>`;
-        return;
-    }
-
-    // Track heading via device orientation
-    if (window.DeviceOrientationEvent) {
-        // iOS 13+ requires permission
-        if (typeof DeviceOrientationEvent.requestPermission === "function") {
-            try { await DeviceOrientationEvent.requestPermission(); } catch(e) {}
-        }
-        window.addEventListener("deviceorientation", handleOrientation);
-    }
-
-    // GPS tracking every 2s
-    arInterval = setInterval(updateAROverlay, 2000);
-    updateAROverlay();
+function getBillboards() {
+    return objects.filter(o => o.type === "billboard");
 }
 
-function handleOrientation(e) {
-    if (e.alpha !== null) {
-        userHeading = e.webkitCompassHeading || (360 - e.alpha);
-        document.getElementById("ar-heading-status").textContent = `🧭 ${Math.round(userHeading)}°`;
+function startAR() {
+    if (arActive) return;
+    arActive = true;
+
+    const container = document.getElementById("ar-scene-container");
+    // Remove old scene if any
+    if (arSceneEl) {
+        arSceneEl.parentNode?.removeChild(arSceneEl);
+        arSceneEl = null;
     }
+
+    // Create the A-Frame scene element
+    const scene = document.createElement("a-scene");
+    scene.setAttribute("vr-mode-ui", "enabled: false");
+    scene.setAttribute("arjs", "sourceType: webcam; videoTexture: true; debugUIEnabled: false;");
+    scene.setAttribute("renderer", "antialias: true; alpha: true");
+    scene.setAttribute("embedded", "");
+    scene.style.position = "absolute";
+    scene.style.top = "0";
+    scene.style.left = "0";
+    scene.style.width = "100%";
+    scene.style.height = "100%";
+    scene.style.zIndex = "1";
+
+    // Camera with GPS
+    const camera = document.createElement("a-camera");
+    camera.setAttribute("gps-new-camera", "gpsMinDistance: 5");
+    camera.setAttribute("rotation-reader", "");
+    scene.appendChild(camera);
+
+    // Add billboard entities
+    const billboards = getBillboards();
+    document.getElementById("ar-billboard-count").textContent = `📢 ${billboards.length} Plaketten`;
+
+    billboards.forEach(obj => {
+        // Wrapper entity anchored to GPS coordinates
+        const entity = document.createElement("a-entity");
+        entity.setAttribute("gps-new-entity-place", `latitude: ${obj.lat}; longitude: ${obj.lon}`);
+        entity.setAttribute("position", "0 0.5 0"); // 0.5m above street level
+        entity.classList.add("clickable");
+        entity.dataset.objectId = obj.id;
+
+        // Billboard backing plane (dark blue, like a digital sign)
+        const plane = document.createElement("a-plane");
+        plane.setAttribute("width", "3");
+        plane.setAttribute("height", "2");
+        plane.setAttribute("color", "#1a1a2e");
+        plane.setAttribute("opacity", "0.92");
+        plane.setAttribute("side", "double");
+        plane.setAttribute("look-at", "[gps-new-camera]");
+        entity.appendChild(plane);
+
+        // Glowing border — slightly larger plane behind
+        const border = document.createElement("a-plane");
+        border.setAttribute("width", "3.15");
+        border.setAttribute("height", "2.15");
+        border.setAttribute("color", "#00d4ff");
+        border.setAttribute("opacity", "0.6");
+        border.setAttribute("position", "0 0 -0.02");
+        border.setAttribute("side", "double");
+        border.setAttribute("look-at", "[gps-new-camera]");
+        entity.appendChild(border);
+
+        // Header text
+        const header = document.createElement("a-text");
+        header.setAttribute("value", "DIGITALE PLAKETTE");
+        header.setAttribute("color", "#00d4ff");
+        header.setAttribute("align", "center");
+        header.setAttribute("width", "2.5");
+        header.setAttribute("position", "0 0.65 0.03");
+        header.setAttribute("look-at", "[gps-new-camera]");
+        entity.appendChild(header);
+
+        // Content text — truncate for 3D readability
+        const displayText = (obj.content || "Platz für Ihre Nachricht!").substring(0, 80);
+        const contentText = document.createElement("a-text");
+        contentText.setAttribute("value", displayText);
+        contentText.setAttribute("color", "#ffffff");
+        contentText.setAttribute("align", "center");
+        contentText.setAttribute("width", "2.2");
+        contentText.setAttribute("position", "0 0.1 0.03");
+        contentText.setAttribute("baseline", "center");
+        contentText.setAttribute("look-at", "[gps-new-camera]");
+        entity.appendChild(contentText);
+
+        // Name / location label at bottom
+        const label = document.createElement("a-text");
+        label.setAttribute("value", obj.name.replace("📢 ", ""));
+        label.setAttribute("color", "#6a8caf");
+        label.setAttribute("align", "center");
+        label.setAttribute("width", "2");
+        label.setAttribute("position", "0 -0.55 0.03");
+        label.setAttribute("look-at", "[gps-new-camera]");
+        entity.appendChild(label);
+
+        // Status indicator sphere
+        const statusColor = STATUS_COLORS[obj.status] || "#2ecc71";
+        const statusDot = document.createElement("a-sphere");
+        statusDot.setAttribute("radius", "0.08");
+        statusDot.setAttribute("color", statusColor);
+        statusDot.setAttribute("position", "1.3 0.75 0.03");
+        entity.appendChild(statusDot);
+
+        scene.appendChild(entity);
+    });
+
+    container.appendChild(scene);
+    arSceneEl = scene;
+
+    // Listen for GPS updates from A-Frame camera
+    scene.addEventListener("loaded", () => {
+        const cam = document.querySelector("[gps-new-camera]");
+        if (cam) {
+            cam.addEventListener("gps-camera-update-position", (e) => {
+                userLat = e.detail.position.latitude;
+                userLon = e.detail.position.longitude;
+                document.getElementById("ar-gps-status").textContent =
+                    `📍 ${userLat.toFixed(4)}, ${userLon.toFixed(4)}`;
+            });
+        }
+    });
+
+    // Click/tap handler for billboards
+    setupARClickHandler(scene);
+}
+
+function setupARClickHandler(scene) {
+    // We use a raycaster click on the scene after it loads
+    scene.addEventListener("loaded", () => {
+        // Register click on the whole scene canvas
+        const canvas = scene.canvas;
+        if (!canvas) return;
+
+        canvas.addEventListener("click", (evt) => {
+            // Cast a ray from camera through click point
+            const rect = canvas.getBoundingClientRect();
+            const x = ((evt.clientX - rect.left) / rect.width) * 2 - 1;
+            const y = -((evt.clientY - rect.top) / rect.height) * 2 + 1;
+
+            const camera = scene.camera;
+            const raycaster = new THREE.Raycaster();
+            raycaster.setFromCamera(new THREE.Vector2(x, y), camera);
+
+            // Get all gps-new-entity-place entities
+            const entities = scene.querySelectorAll("[gps-new-entity-place]");
+            const meshes = [];
+            entities.forEach(ent => {
+                ent.object3D.traverse(child => {
+                    if (child.isMesh) {
+                        child.userData.entityEl = ent;
+                        meshes.push(child);
+                    }
+                });
+            });
+
+            const intersects = raycaster.intersectObjects(meshes, false);
+            if (intersects.length > 0) {
+                const hitEntity = intersects[0].object.userData.entityEl;
+                if (hitEntity && hitEntity.dataset.objectId) {
+                    const objId = parseInt(hitEntity.dataset.objectId);
+                    const obj = objects.find(o => o.id === objId);
+                    if (obj) showARInfo(obj);
+                }
+            }
+        });
+    });
+}
+
+function showARInfo(obj) {
+    const overlay = document.getElementById("ar-info-overlay");
+    const content = document.getElementById("ar-info-content");
+    const statusDot = `<span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${STATUS_COLORS[obj.status]};margin-right:6px;"></span>`;
+    const dist = haversine(userLat, userLon, obj.lat, obj.lon);
+
+    content.innerHTML = `
+        <span class="info-type">📢 ${TYPE_LABELS[obj.type]}</span>
+        <h3>${obj.name}</h3>
+        <p class="ar-info-message">${obj.content || ""}</p>
+        <div class="info-row"><span>Status</span><span>${statusDot}${STATUS_LABELS[obj.status]}</span></div>
+        <div class="info-row"><span>Entfernung</span><span>${Math.round(dist)}m</span></div>
+        <div class="info-row"><span>Zuletzt geprüft</span><span>${obj.lastVerified}</span></div>
+        <button class="btn-verify" onclick="openVerifyModal(objects.find(o=>o.id===${obj.id}))">✅ Jetzt verifizieren</button>
+    `;
+    overlay.classList.remove("hidden");
+}
+
+function closeARInfo() {
+    document.getElementById("ar-info-overlay").classList.add("hidden");
 }
 
 function stopAR() {
-    if (arStream) {
-        arStream.getTracks().forEach(t => t.stop());
-        arStream = null;
-        document.getElementById("ar-video").srcObject = null;
+    if (!arActive) return;
+    arActive = false;
+
+    // Destroy the A-Frame scene completely to release camera
+    if (arSceneEl) {
+        // Stop all video tracks
+        const videos = arSceneEl.querySelectorAll("video");
+        videos.forEach(v => {
+            if (v.srcObject) {
+                v.srcObject.getTracks().forEach(t => t.stop());
+                v.srcObject = null;
+            }
+        });
+        arSceneEl.parentNode?.removeChild(arSceneEl);
+        arSceneEl = null;
     }
-    if (arInterval) { clearInterval(arInterval); arInterval = null; }
-    window.removeEventListener("deviceorientation", handleOrientation);
-    document.getElementById("ar-overlay").innerHTML = "";
-}
-
-function updateAROverlay() {
-    const overlay = document.getElementById("ar-overlay");
-    const gpsStatus = document.getElementById("ar-gps-status");
-
-    // Update GPS
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(pos => {
-            userLat = pos.coords.latitude;
-            userLon = pos.coords.longitude;
-            gpsStatus.textContent = `📍 ${userLat.toFixed(4)}, ${userLon.toFixed(4)}`;
-        }, null, { enableHighAccuracy: true });
-    }
-
-    // Find nearby objects (within ~500m)
-    const nearby = objects.filter(obj => {
-        const d = haversine(userLat, userLon, obj.lat, obj.lon);
-        return d < 500;
-    }).slice(0, 8); // max 8 plaketten visible
-
-    overlay.innerHTML = "";
-    nearby.forEach((obj, i) => {
-        const bearing = getBearing(userLat, userLon, obj.lat, obj.lon);
-        const distance = haversine(userLat, userLon, obj.lat, obj.lon);
-        const relAngle = ((bearing - userHeading + 360) % 360);
-
-        // Only show if roughly in front (within ~80° of camera direction)
-        if (relAngle > 80 && relAngle < 280) return;
-
-        // Map angle to screen X position
-        const screenX = ((relAngle < 180 ? relAngle : relAngle - 360) / 80) * 50 + 50;
-        // Y position: closer = lower on screen (street level plakette at 0.5m)
-        // Spread labels vertically to avoid overlap — each label gets its own row
-        const baseY = 50 + (500 - distance) / 20;
-        const spreadOffset = i * 12; // 12% gap between each label
-        const screenY = Math.min(85, Math.max(15, 25 + spreadOffset));
-
-        const plakette = document.createElement("div");
-        plakette.className = "ar-plakette";
-        plakette.style.left = `${Math.max(10, Math.min(90, screenX))}%`;
-        plakette.style.top = `${screenY}%`;
-        plakette.style.opacity = Math.max(0.5, 1 - distance / 500);
-        const isBillboard = obj.type === "billboard";
-        plakette.innerHTML = isBillboard ? `
-            <div class="plakette-billboard">
-                <div class="billboard-header">📢 DIGITALE WERBETAFEL</div>
-                <div class="billboard-content">${obj.content || 'Platz für Ihre Nachricht!'}</div>
-                <div class="billboard-footer">Tippen zum Bearbeiten · ${Math.round(distance)}m</div>
-            </div>
-        ` : `
-            <div class="plakette-icon">${TYPE_ICONS[obj.type]}</div>
-            <div class="plakette-name">${obj.name}</div>
-            <div class="plakette-distance">${Math.round(distance)}m</div>
-            <div class="plakette-action">Tippen zum Verifizieren</div>
-        `;
-        if (isBillboard) plakette.classList.add("ar-billboard");
-        plakette.addEventListener("click", () => openVerifyModal(obj));
-        overlay.appendChild(plakette);
+    // Also clean any stray video elements AR.js might leave
+    document.querySelectorAll("video[autoplay]").forEach(v => {
+        if (v.srcObject) {
+            v.srcObject.getTracks().forEach(t => t.stop());
+        }
+        v.remove();
     });
+    closeARInfo();
 }
 
 // ──── Verification Modal ────
@@ -288,9 +415,15 @@ function openVerifyModal(obj) {
             <input type="text" id="verify-species" value="${obj.species || ""}" placeholder="z.B. Quercus robur">
         `;
     }
+    if (obj.type === "billboard") {
+        html += `
+            <label>Inhalt aktualisieren (optional)</label>
+            <input type="text" id="verify-content" value="${obj.content || ""}" placeholder="Neue Nachricht...">
+        `;
+    }
     html += `
         <label>Anmerkung (optional)</label>
-        <input type="text" id="verify-note" placeholder="z.B. Beschädigt, neu gepflanzt...">
+        <input type="text" id="verify-note" placeholder="z.B. Beschädigt, neu aufgestellt...">
         <button class="btn-confirm" onclick="submitVerification()">✅ Verifizierung absenden</button>
     `;
     body.innerHTML = html;
@@ -305,6 +438,7 @@ async function submitVerification() {
     if (!selectedObject) return;
     const exists = document.getElementById("verify-exists").value;
     const species = document.getElementById("verify-species")?.value || null;
+    const newContent = document.getElementById("verify-content")?.value || null;
     const note = document.getElementById("verify-note")?.value || "";
 
     // Send to backend
@@ -316,6 +450,7 @@ async function submitVerification() {
                 object_id: selectedObject.id,
                 exists,
                 species,
+                content: newContent,
                 note,
                 lat: userLat,
                 lon: userLon,
@@ -332,9 +467,11 @@ async function submitVerification() {
         obj.status = exists === "no" ? "outdated" : "verified";
         obj.lastVerified = new Date().toISOString().split("T")[0];
         if (species) obj.species = species;
+        if (newContent) obj.content = newContent;
     }
 
     closeVerifyModal();
+    closeARInfo();
     document.getElementById("info-panel")?.classList.add("hidden");
     addPoints(10, "verify");
 }
