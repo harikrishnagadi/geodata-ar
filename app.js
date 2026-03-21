@@ -617,16 +617,46 @@ function launchARScene() {
             entity.appendChild(uploaderLabel);
 
         } else if (hasMedia && obj.media.media_type === "video") {
-            // Video: show dark plane with play icon
+            // Video texture on 3D plane — plays IN the AR world
+            const videoId = `vid-${obj.id}`;
+            
+            // Create video element in a-assets
+            let assets = scene.querySelector("a-assets");
+            if (!assets) {
+                assets = document.createElement("a-assets");
+                scene.insertBefore(assets, scene.firstChild);
+            }
+            const videoEl = document.createElement("video");
+            videoEl.id = videoId;
+            videoEl.src = obj.media.url;
+            videoEl.setAttribute("loop", "true");
+            videoEl.setAttribute("playsinline", "true");
+            videoEl.setAttribute("webkit-playsinline", "true");
+            videoEl.setAttribute("crossorigin", "anonymous");
+            videoEl.setAttribute("preload", "auto");
+            videoEl.muted = true; // autoplay requires muted
+            assets.appendChild(videoEl);
+
+            // Video plane — shows the video as texture
             const plane = document.createElement("a-plane");
             plane.setAttribute("width", "3");
             plane.setAttribute("height", "2");
-            plane.setAttribute("color", "#1a1a2e");
-            plane.setAttribute("opacity", "0.92");
-            plane.setAttribute("side", "double");
+            plane.setAttribute("material", `src: #${videoId}; shader: flat; side: double`);
             plane.setAttribute("look-at", "[gps-new-camera]");
             entity.appendChild(plane);
 
+            // Auto-play when scene loads (muted for autoplay policy)
+            scene.addEventListener("loaded", () => {
+                videoEl.play().catch(() => {});
+            });
+
+            // Tap to unmute + play with sound
+            entity.addEventListener("click", () => {
+                videoEl.muted = false;
+                videoEl.play().catch(() => {});
+            });
+
+            // Glowing border
             const border = document.createElement("a-plane");
             border.setAttribute("width", "3.15");
             border.setAttribute("height", "2.15");
