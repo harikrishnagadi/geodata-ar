@@ -503,11 +503,18 @@ function startAR() {
     camera.setAttribute("rotation-reader", "");
     scene.appendChild(camera);
 
-    // Add billboard entities
+    // Add billboard entities — only show outdoors (min 15m distance)
+    const MIN_DISPLAY_DISTANCE = 15; // meters — below this, user is probably indoors near the location
+    const MAX_DISPLAY_DISTANCE = 500; // meters — too far to be useful
     const billboards = getBillboards();
     document.getElementById("ar-billboard-count").textContent = `📢 ${billboards.length} Plaketten`;
 
     billboards.forEach(obj => {
+        // Calculate distance from user
+        const dist = haversine(userLat, userLon, obj.lat, obj.lon);
+        // Don't render if too close (probably indoors) or too far
+        if (dist < MIN_DISPLAY_DISTANCE || dist > MAX_DISPLAY_DISTANCE) return;
+
         // Wrapper entity anchored to GPS coordinates
         const entity = document.createElement("a-entity");
         entity.setAttribute("gps-new-entity-place", `latitude: ${obj.lat}; longitude: ${obj.lon}`);
