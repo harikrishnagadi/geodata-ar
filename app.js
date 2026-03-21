@@ -29,10 +29,16 @@ const SAMPLE_OBJECTS = [
     // Lampposts — Odeonsplatz
     { id: 19, type: "lamppost", name: "Odeonsplatz Laterne West", species: null, lat: 48.1425, lon: 11.5770, planted: null, status: "verified", lastVerified: "2026-03-08" },
     { id: 20, type: "lamppost", name: "Odeonsplatz Laterne Ost", species: null, lat: 48.1420, lon: 11.5790, planted: null, status: "verified", lastVerified: "2026-02-20" },
+    // Heßstraße / Maxvorstadt area
+    { id: 21, type: "billboard", name: "📢 Digitale Werbetafel Heßstraße 38", species: null, lat: 48.1533, lon: 11.5636, planted: null, status: "verified", lastVerified: "2026-03-21", content: "Willkommen bei GeoPlay München! Tippen Sie hier, um Ihre eigene Nachricht zu hinterlassen." },
+    { id: 22, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1530, lon: 11.5640, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
+    { id: 23, type: "bench", name: "Sitzbank Heßstraße/Arcisstraße", species: null, lat: 48.1536, lon: 11.5630, planted: null, status: "verified", lastVerified: "2026-03-10" },
+    { id: 24, type: "tree", name: "Kastanie TUM Nordcampus", species: "Aesculus hippocastanum", lat: 48.1540, lon: 11.5645, planted: 1970, status: "outdated", lastVerified: "2024-05-15" },
+    { id: 25, type: "lamppost", name: "Straßenlaterne Heßstraße", species: null, lat: 48.1528, lon: 11.5632, planted: null, status: "verified", lastVerified: "2026-02-28" },
 ];
 
-const TYPE_ICONS = { tree: "🌳", bench: "🪑", lamppost: "🏮" };
-const TYPE_LABELS = { tree: "Baum", bench: "Sitzbank", lamppost: "Straßenlaterne" };
+const TYPE_ICONS = { tree: "🌳", bench: "🪑", lamppost: "🏮", billboard: "📢" };
+const TYPE_LABELS = { tree: "Baum", bench: "Sitzbank", lamppost: "Straßenlaterne", billboard: "Digitale Werbetafel" };
 const STATUS_COLORS = { verified: "#2ecc71", needs_check: "#f39c12", outdated: "#e74c3c" };
 const STATUS_LABELS = { verified: "Verifiziert", needs_check: "Prüfung nötig", outdated: "Veraltet" };
 
@@ -233,12 +239,20 @@ function updateAROverlay() {
         plakette.style.left = `${Math.max(10, Math.min(90, screenX))}%`;
         plakette.style.top = `${screenY}%`;
         plakette.style.opacity = Math.max(0.5, 1 - distance / 500);
-        plakette.innerHTML = `
+        const isBillboard = obj.type === "billboard";
+        plakette.innerHTML = isBillboard ? `
+            <div class="plakette-billboard">
+                <div class="billboard-header">📢 DIGITALE WERBETAFEL</div>
+                <div class="billboard-content">${obj.content || 'Platz für Ihre Nachricht!'}</div>
+                <div class="billboard-footer">Tippen zum Bearbeiten · ${Math.round(distance)}m</div>
+            </div>
+        ` : `
             <div class="plakette-icon">${TYPE_ICONS[obj.type]}</div>
             <div class="plakette-name">${obj.name}</div>
             <div class="plakette-distance">${Math.round(distance)}m</div>
             <div class="plakette-action">Tippen zum Verifizieren</div>
         `;
+        if (isBillboard) plakette.classList.add("ar-billboard");
         plakette.addEventListener("click", () => openVerifyModal(obj));
         overlay.appendChild(plakette);
     });
