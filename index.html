@@ -33,6 +33,38 @@
 
     <!-- AR VIEW — A-Frame scene injected dynamically -->
     <div id="view-ar" class="view">
+        <!-- Outdoor confirmation overlay — gate before showing AR billboards -->
+        <div id="ar-outdoor-gate" class="ar-outdoor-gate">
+            <div class="ar-gate-content">
+                <div class="ar-gate-icon">📍</div>
+                <h2>AR-Ansicht</h2>
+                <p>Digitale Plaketten werden nur im Freien angezeigt.<br>Bitte bestätige deinen Standort.</p>
+                <div id="ar-gate-webxr-status" class="ar-gate-webxr-status"></div>
+                <div class="ar-gate-buttons">
+                    <button class="ar-gate-btn ar-gate-outdoor" onclick="confirmOutdoor(true)">
+                        <span class="ar-gate-btn-icon">🌳</span>
+                        <span>Ich bin draußen</span>
+                    </button>
+                    <button class="ar-gate-btn ar-gate-indoor" onclick="confirmOutdoor(false)">
+                        <span class="ar-gate-btn-icon">🏠</span>
+                        <span>Ich bin drinnen</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        <!-- Indoor message — shown when user says they're inside -->
+        <div id="ar-indoor-message" class="ar-indoor-message hidden">
+            <div class="ar-indoor-content">
+                <div class="ar-indoor-icon">🏠</div>
+                <h2>Gehe nach draußen!</h2>
+                <p>Die AR-Plaketten sind an reale Standorte in München gebunden und können nur im Freien angesehen werden.</p>
+                <button class="ar-gate-btn ar-gate-outdoor" onclick="confirmOutdoor(true)" style="margin-top:16px;">
+                    <span class="ar-gate-btn-icon">🌳</span>
+                    <span>Ich bin jetzt draußen</span>
+                </button>
+                <button class="ar-indoor-back" onclick="switchView('map')">← Zurück zur Karte</button>
+            </div>
+        </div>
         <div id="ar-scene-container"></div>
         <div id="ar-status" class="ar-status">
             <span id="ar-gps-status">📍 GPS wird gesucht...</span>

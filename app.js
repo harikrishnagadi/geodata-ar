@@ -467,15 +467,75 @@ async function submitMediaUpload() {
     }
 }
 
-// ──── AR — A-Frame + AR.js Location-Based ────
+// ──── AR — Outdoor Gate + A-Frame + AR.js Location-Based ────
+
+let outdoorConfirmed = false;
+let webxrGroundDetected = false;
 
 function getBillboards() {
     return objects.filter(o => o.type === "billboard");
 }
 
+// Called when user taps "Ich bin draußen" or "Ich bin drinnen"
+function confirmOutdoor(isOutdoor) {
+    const gate = document.getElementById("ar-outdoor-gate");
+    const indoorMsg = document.getElementById("ar-indoor-message");
+
+    if (isOutdoor) {
+        outdoorConfirmed = true;
+        gate.classList.add("hidden");
+        indoorMsg.classList.add("hidden");
+        // Now actually start the AR scene
+        launchARScene();
+    } else {
+        outdoorConfirmed = false;
+        gate.classList.add("hidden");
+        indoorMsg.classList.remove("hidden");
+    }
+}
+
+// Try WebXR hit-test for automatic ground detection (bonus)
+async function tryWebXRGroundDetection() {
+    const statusEl = document.getElementById("ar-gate-webxr-status");
+    if (!navigator.xr) {
+        if (statusEl) statusEl.textContent = "";
+        return;
+    }
+    try {
+        const supported = await navigator.xr.isSessionSupported("immersive-ar");
+        if (supported) {
+            if (statusEl) statusEl.textContent = "✨ WebXR verfügbar — automatische Bodenerkennung möglich";
+        } else {
+            if (statusEl) statusEl.textContent = "";
+        }
+    } catch (e) {
+        if (statusEl) statusEl.textContent = "";
+    }
+}
+
 function startAR() {
     if (arActive) return;
     arActive = true;
+
+    // Reset gate UI
+    const gate = document.getElementById("ar-outdoor-gate");
+    const indoorMsg = document.getElementById("ar-indoor-message");
+
+    if (outdoorConfirmed) {
+        // User already confirmed outdoor in this session — skip gate
+        gate.classList.add("hidden");
+        indoorMsg.classList.add("hidden");
+        launchARScene();
+    } else {
+        // Show outdoor confirmation gate
+        gate.classList.remove("hidden");
+        indoorMsg.classList.add("hidden");
+        // Check WebXR availability in background
+        tryWebXRGroundDetection();
+    }
+}
+
+function launchARScene() {
 
     const container = document.getElementById("ar-scene-container");
     // Remove old scene if any
@@ -839,6 +899,10 @@ function closeARInfo() {
 function stopAR() {
     if (!arActive) return;
     arActive = false;
+
+    // Hide gate/indoor overlays
+    document.getElementById("ar-outdoor-gate")?.classList.add("hidden");
+    document.getElementById("ar-indoor-message")?.classList.add("hidden");
 
     if (arSceneEl) {
         const videos = arSceneEl.querySelectorAll("video");
