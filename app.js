@@ -300,12 +300,45 @@ function startAR() {
 }
 
 function setupARClickHandler(scene) {
-    // We use a raycaster click on the scene after it loads
     scene.addEventListener("loaded", () => {
-        // Register click on the whole scene canvas
         const canvas = scene.canvas;
         if (!canvas) return;
 
+        // Pinch-to-zoom on AR billboards
+        let initialPinchDistance = null;
+        let currentZoom = 1;
+
+        canvas.addEventListener("touchstart", (evt) => {
+            if (evt.touches.length === 2) {
+                const dx = evt.touches[0].clientX - evt.touches[1].clientX;
+                const dy = evt.touches[0].clientY - evt.touches[1].clientY;
+                initialPinchDistance = Math.sqrt(dx * dx + dy * dy);
+            }
+        }, { passive: true });
+
+        canvas.addEventListener("touchmove", (evt) => {
+            if (evt.touches.length === 2 && initialPinchDistance) {
+                const dx = evt.touches[0].clientX - evt.touches[1].clientX;
+                const dy = evt.touches[0].clientY - evt.touches[1].clientY;
+                const currentDistance = Math.sqrt(dx * dx + dy * dy);
+                const scale = currentDistance / initialPinchDistance;
+                currentZoom = Math.max(0.5, Math.min(3.0, scale));
+
+                // Scale all billboard entities
+                const entities = scene.querySelectorAll("[gps-new-entity-place]");
+                entities.forEach(e => {
+                    e.setAttribute("scale", `${currentZoom} ${currentZoom} ${currentZoom}`);
+                });
+            }
+        }, { passive: true });
+
+        canvas.addEventListener("touchend", (evt) => {
+            if (evt.touches.length < 2) {
+                initialPinchDistance = null;
+            }
+        }, { passive: true });
+
+        // Tap handler for billboards
         canvas.addEventListener("click", (evt) => {
             // Cast a ray from camera through click point
             const rect = canvas.getBoundingClientRect();
