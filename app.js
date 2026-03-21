@@ -31,7 +31,7 @@ const SAMPLE_OBJECTS = [
     { id: 20, type: "lamppost", name: "Odeonsplatz Laterne Ost", species: null, lat: 48.1420, lon: 11.5790, planted: null, status: "verified", lastVerified: "2026-02-20" },
 
     // ──── BILLBOARDS — Shown in AR view ────
-    { id: 21, type: "billboard", name: "📢 Digitale Plakette Heßstraße 38", species: null, lat: 48.1517, lon: 11.5670, planted: null, status: "verified", lastVerified: "2026-03-21",
+    { id: 21, type: "billboard", name: "📢 Digitale Plakette Heßstraße 38", species: null, lat: 48.15168, lon: 11.56690, planted: null, status: "verified", lastVerified: "2026-03-21",
       content: "Willkommen bei GeoPlay München! Entdecke deine Stadt mit Augmented Reality. Tippe hier für mehr Infos." },
     { id: 22, type: "billboard", name: "📢 Plakette Marienplatz", species: null, lat: 48.1372, lon: 11.5755, planted: null, status: "verified", lastVerified: "2026-03-20",
       content: "🏛️ Marienplatz — Herz der Stadt. Nächste Veranstaltung: Ostermarkt ab 28. März!" },
@@ -209,7 +209,7 @@ function startAR() {
         // Wrapper entity anchored to GPS coordinates
         const entity = document.createElement("a-entity");
         entity.setAttribute("gps-new-entity-place", `latitude: ${obj.lat}; longitude: ${obj.lon}`);
-        entity.setAttribute("position", "0 0.5 0"); // 0.5m above street level
+        entity.setAttribute("position", "0 0.5 0"); // exactly 0.5m — street level Plakette
         entity.classList.add("clickable");
         entity.dataset.objectId = obj.id;
 
