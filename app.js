@@ -660,26 +660,27 @@ function launchARScene() {
             playIcon.id = `play-icon-${obj.id}`;
             entity.appendChild(playIcon);
 
-            // On tap: start video texture (required for iOS)
+            // On tap: play video
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
             let videoPlaying = false;
             entity.addEventListener("click", () => {
-                if (!videoPlaying) {
+                if (isIOS) {
+                    // iOS: fullscreen player (video textures don't work on Safari)
+                    playVideoInAR(obj.media.url);
+                } else if (!videoPlaying) {
+                    // Android/Chrome: video texture on 3D plane
                     videoEl.muted = false;
                     videoEl.play().then(() => {
-                        // Video started — apply as texture
                         plane.setAttribute("material", `src: #${videoId}; shader: flat; side: double`);
                         plane.setAttribute("color", "");
                         plane.setAttribute("opacity", "1");
-                        // Hide play icon
                         const icon = document.getElementById(`play-icon-${obj.id}`);
                         if (icon) icon.setAttribute("visible", "false");
                         videoPlaying = true;
                     }).catch(() => {
-                        // Fallback: open fullscreen player
                         playVideoInAR(obj.media.url);
                     });
                 } else {
-                    // Already playing — toggle pause/play
                     if (videoEl.paused) { videoEl.play(); }
                     else { videoEl.pause(); }
                 }
