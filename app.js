@@ -30,11 +30,11 @@ const SAMPLE_OBJECTS = [
     { id: 19, type: "lamppost", name: "Odeonsplatz Laterne West", species: null, lat: 48.1425, lon: 11.5770, planted: null, status: "verified", lastVerified: "2026-03-08" },
     { id: 20, type: "lamppost", name: "Odeonsplatz Laterne Ost", species: null, lat: 48.1420, lon: 11.5790, planted: null, status: "verified", lastVerified: "2026-02-20" },
     // Heßstraße / Maxvorstadt area
-    { id: 21, type: "billboard", name: "📢 Digitale Werbetafel Heßstraße 38", species: null, lat: 48.1533, lon: 11.5636, planted: null, status: "verified", lastVerified: "2026-03-21", content: "Willkommen bei GeoPlay München! Tippen Sie hier, um Ihre eigene Nachricht zu hinterlassen." },
-    { id: 22, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1530, lon: 11.5640, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
-    { id: 23, type: "bench", name: "Sitzbank Heßstraße/Arcisstraße", species: null, lat: 48.1536, lon: 11.5630, planted: null, status: "verified", lastVerified: "2026-03-10" },
-    { id: 24, type: "tree", name: "Kastanie TUM Nordcampus", species: "Aesculus hippocastanum", lat: 48.1540, lon: 11.5645, planted: 1970, status: "outdated", lastVerified: "2024-05-15" },
-    { id: 25, type: "lamppost", name: "Straßenlaterne Heßstraße", species: null, lat: 48.1528, lon: 11.5632, planted: null, status: "verified", lastVerified: "2026-02-28" },
+    { id: 21, type: "billboard", name: "📢 Digitale Werbetafel Heßstraße 38", species: null, lat: 48.1517, lon: 11.5670, planted: null, status: "verified", lastVerified: "2026-03-21", content: "Willkommen bei GeoPlay München! Tippen Sie hier, um Ihre eigene Nachricht zu hinterlassen." },
+    { id: 22, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1519, lon: 11.5672, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
+    { id: 23, type: "bench", name: "Sitzbank Heßstraße/Arcisstraße", species: null, lat: 48.1515, lon: 11.5665, planted: null, status: "verified", lastVerified: "2026-03-10" },
+    { id: 24, type: "tree", name: "Kastanie TUM Nordcampus", species: "Aesculus hippocastanum", lat: 48.1520, lon: 11.5675, planted: 1970, status: "outdated", lastVerified: "2024-05-15" },
+    { id: 25, type: "lamppost", name: "Straßenlaterne Heßstraße", species: null, lat: 48.1514, lon: 11.5668, planted: null, status: "verified", lastVerified: "2026-02-28" },
 ];
 
 const TYPE_ICONS = { tree: "🌳", bench: "🪑", lamppost: "🏮", billboard: "📢" };
@@ -232,7 +232,10 @@ function updateAROverlay() {
         // Map angle to screen X position
         const screenX = ((relAngle < 180 ? relAngle : relAngle - 360) / 80) * 50 + 50;
         // Y position: closer = lower on screen (street level plakette at 0.5m)
-        const screenY = Math.min(85, Math.max(30, 50 + (500 - distance) / 20));
+        // Spread labels vertically to avoid overlap — each label gets its own row
+        const baseY = 50 + (500 - distance) / 20;
+        const spreadOffset = i * 12; // 12% gap between each label
+        const screenY = Math.min(85, Math.max(15, 25 + spreadOffset));
 
         const plakette = document.createElement("div");
         plakette.className = "ar-plakette";
