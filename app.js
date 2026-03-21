@@ -722,15 +722,6 @@ async function launchARScene() {
             border.setAttribute("look-at", "[gps-new-camera]");
             entity.appendChild(border);
 
-            const playIcon = document.createElement("a-text");
-            playIcon.setAttribute("value", "▶ VIDEO");
-            playIcon.setAttribute("color", "#ffffff");
-            playIcon.setAttribute("align", "center");
-            playIcon.setAttribute("width", "4");
-            playIcon.setAttribute("position", "0 0.2 0.03");
-            playIcon.setAttribute("look-at", "[gps-new-camera]");
-            entity.appendChild(playIcon);
-
             const nameLabel = document.createElement("a-text");
             nameLabel.setAttribute("value", obj.name.replace("📢 ", ""));
             nameLabel.setAttribute("color", "#ff6b6b");
