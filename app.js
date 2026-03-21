@@ -43,6 +43,8 @@ const SAMPLE_OBJECTS = [
       content: "📚 LMU & TUM Campus — Semesterstart 14. April. Willkommen zurück, Studierende!" },
     { id: 26, type: "billboard", name: "📢 Plakette Isar/Thalkirchen", species: null, lat: 48.1081, lon: 11.6234, planted: null, status: "verified", lastVerified: "2026-03-21",
       content: "Ela undi ra Praveenu!!! Em antav? 😄" },
+    { id: 30, type: "billboard", name: "📢 Plakette Eisbach/Englischer Garten", species: null, lat: 48.1490, lon: 11.5807, planted: null, status: "verified", lastVerified: "2026-03-21",
+      content: "🏄 Eisbach Surfer Spot — Münchens berühmteste Welle! Zeig uns dein bestes Surfvideo 🎥" },
 
     // Extra trees/benches/lampposts near Heßstraße (map-only)
     { id: 26, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1519, lon: 11.5672, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
