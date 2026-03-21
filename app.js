@@ -41,6 +41,8 @@ const SAMPLE_OBJECTS = [
       content: "🥨 Viktualienmarkt — Frische Produkte direkt vom Erzeuger. Öffnungszeiten: Mo-Sa 8-20 Uhr" },
     { id: 25, type: "billboard", name: "📢 Plakette Leopoldstraße/Uni", species: null, lat: 48.1565, lon: 11.5810, planted: null, status: "verified", lastVerified: "2026-03-21",
       content: "📚 LMU & TUM Campus — Semesterstart 14. April. Willkommen zurück, Studierende!" },
+    { id: 26, type: "billboard", name: "📢 Plakette Isar/Thalkirchen", species: null, lat: 48.1081, lon: 11.6234, planted: null, status: "verified", lastVerified: "2026-03-21",
+      content: "Ela undi ra Praveenu!!! Em antav? 😄" },
 
     // Extra trees/benches/lampposts near Heßstraße (map-only)
     { id: 26, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1519, lon: 11.5672, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
