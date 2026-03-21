@@ -637,23 +637,52 @@ function launchARScene() {
             videoEl.muted = true; // autoplay requires muted
             assets.appendChild(videoEl);
 
-            // Video plane — shows the video as texture
+            // Video plane — shows video as 3D texture in AR
             const plane = document.createElement("a-plane");
             plane.setAttribute("width", "3");
             plane.setAttribute("height", "2");
-            plane.setAttribute("material", `src: #${videoId}; shader: flat; side: double`);
+            // Start with dark background + play icon, switch to video on tap
+            plane.setAttribute("color", "#1a1a2e");
+            plane.setAttribute("opacity", "0.95");
+            plane.setAttribute("side", "double");
             plane.setAttribute("look-at", "[gps-new-camera]");
+            plane.classList.add("clickable");
             entity.appendChild(plane);
 
-            // Auto-play when scene loads (muted for autoplay policy)
-            scene.addEventListener("loaded", () => {
-                videoEl.play().catch(() => {});
-            });
+            // Play icon text
+            const playIcon = document.createElement("a-text");
+            playIcon.setAttribute("value", "▶ VIDEO");
+            playIcon.setAttribute("align", "center");
+            playIcon.setAttribute("color", "#ff6b6b");
+            playIcon.setAttribute("width", "4");
+            playIcon.setAttribute("position", "0 0 0.03");
+            playIcon.setAttribute("look-at", "[gps-new-camera]");
+            playIcon.id = `play-icon-${obj.id}`;
+            entity.appendChild(playIcon);
 
-            // Tap to unmute + play with sound
+            // On tap: start video texture (required for iOS)
+            let videoPlaying = false;
             entity.addEventListener("click", () => {
-                videoEl.muted = false;
-                videoEl.play().catch(() => {});
+                if (!videoPlaying) {
+                    videoEl.muted = false;
+                    videoEl.play().then(() => {
+                        // Video started — apply as texture
+                        plane.setAttribute("material", `src: #${videoId}; shader: flat; side: double`);
+                        plane.setAttribute("color", "");
+                        plane.setAttribute("opacity", "1");
+                        // Hide play icon
+                        const icon = document.getElementById(`play-icon-${obj.id}`);
+                        if (icon) icon.setAttribute("visible", "false");
+                        videoPlaying = true;
+                    }).catch(() => {
+                        // Fallback: open fullscreen player
+                        playVideoInAR(obj.media.url);
+                    });
+                } else {
+                    // Already playing — toggle pause/play
+                    if (videoEl.paused) { videoEl.play(); }
+                    else { videoEl.pause(); }
+                }
             });
 
             // Glowing border
