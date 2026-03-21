@@ -535,7 +535,32 @@ function startAR() {
     }
 }
 
-function launchARScene() {
+let arLibsLoaded = false;
+async function loadARLibs() {
+    if (arLibsLoaded) return;
+    const libs = [
+        "https://aframe.io/releases/1.6.0/aframe.min.js",
+        "https://unpkg.com/aframe-look-at-component@0.8.0/dist/aframe-look-at-component.min.js",
+        "https://raw.githack.com/AR-js-org/AR.js/3.4.7/three.js/build/ar-threex-location-only.js",
+        "https://raw.githack.com/AR-js-org/AR.js/3.4.7/aframe/build/aframe-ar.js"
+    ];
+    for (const src of libs) {
+        await new Promise((resolve, reject) => {
+            const s = document.createElement("script");
+            s.src = src;
+            s.onload = resolve;
+            s.onerror = reject;
+            document.head.appendChild(s);
+        });
+    }
+    arLibsLoaded = true;
+    // Small delay for A-Frame to initialize
+    await new Promise(r => setTimeout(r, 500));
+}
+
+async function launchARScene() {
+    // Load AR libraries on first use
+    await loadARLibs();
 
     const container = document.getElementById("ar-scene-container");
     // Remove old scene if any
