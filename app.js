@@ -45,6 +45,8 @@ const SAMPLE_OBJECTS = [
       content: "Ela undi ra Praveenu!!! Em antav? 😄" },
     { id: 30, type: "billboard", name: "📢 Plakette Eisbach/Englischer Garten", species: null, lat: 48.1490, lon: 11.5807, planted: null, status: "verified", lastVerified: "2026-03-21",
       content: "🏄 Eisbach Surfer Spot — Münchens berühmteste Welle! Zeig uns dein bestes Surfvideo 🎥" },
+    { id: 31, type: "billboard", name: "🎂 Happy Birthday Joel!", species: null, lat: 48.1275, lon: 11.5990, planted: null, status: "verified", lastVerified: "2026-03-22",
+      content: "🎂🎉 HAPPY BIRTHDAY JOEL!!! 🎉🎂\n\nAlles Gute zum Geburtstag!\nUpload a photo of Joel here 📷👇", permanent_text: true },
 
     // Extra trees/benches/lampposts near Heßstraße (map-only)
     { id: 26, type: "tree", name: "Linde Heßstraße", species: "Tilia cordata", lat: 48.1519, lon: 11.5672, planted: 1995, status: "needs_check", lastVerified: "2025-12-01" },
@@ -611,6 +613,60 @@ async function launchARScene() {
 
         // Check if billboard has media
         const hasMedia = obj.media && obj.media.media_type;
+        const hasPermanentText = obj.permanent_text === true;
+
+        // Permanent text header (e.g. birthday message) — always shown above media
+        if (hasPermanentText) {
+            const headerBg = document.createElement("a-plane");
+            headerBg.setAttribute("width", "3.2");
+            headerBg.setAttribute("height", "0.8");
+            headerBg.setAttribute("color", "#ff1493");
+            headerBg.setAttribute("opacity", "0.9");
+            headerBg.setAttribute("position", "0 1.6 0");
+            headerBg.setAttribute("side", "double");
+            headerBg.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(headerBg);
+
+            const headerText = document.createElement("a-text");
+            headerText.setAttribute("value", "🎂 HAPPY BIRTHDAY JOEL!!! 🎂");
+            headerText.setAttribute("align", "center");
+            headerText.setAttribute("color", "#ffffff");
+            headerText.setAttribute("width", "3.5");
+            headerText.setAttribute("position", "0 1.8 0.03");
+            headerText.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(headerText);
+
+            const subText = document.createElement("a-text");
+            subText.setAttribute("value", "Alles Gute zum Geburtstag!");
+            subText.setAttribute("align", "center");
+            subText.setAttribute("color", "#ffdd00");
+            subText.setAttribute("width", "2.5");
+            subText.setAttribute("position", "0 1.5 0.03");
+            subText.setAttribute("look-at", "[gps-new-camera]");
+            entity.appendChild(subText);
+
+            // If no photo yet, show upload prompt
+            if (!hasMedia) {
+                const promptText = document.createElement("a-text");
+                promptText.setAttribute("value", "📷 Tippe hier um ein\nFoto hochzuladen!");
+                promptText.setAttribute("align", "center");
+                promptText.setAttribute("color", "#ffffff");
+                promptText.setAttribute("width", "2.5");
+                promptText.setAttribute("position", "0 0.5 0.03");
+                promptText.setAttribute("look-at", "[gps-new-camera]");
+                entity.appendChild(promptText);
+
+                const frameBg = document.createElement("a-plane");
+                frameBg.setAttribute("width", "2.5");
+                frameBg.setAttribute("height", "2");
+                frameBg.setAttribute("color", "#1a1a2e");
+                frameBg.setAttribute("opacity", "0.7");
+                frameBg.setAttribute("position", "0 0.4 0");
+                frameBg.setAttribute("side", "double");
+                frameBg.setAttribute("look-at", "[gps-new-camera]");
+                entity.appendChild(frameBg);
+            }
+        }
 
         if (hasMedia && obj.media.media_type === "image") {
             // Show image on the billboard plane
